@@ -80,7 +80,7 @@ body{overflow:visible;touch-action:pan-y;background:#020b13}
 .visual-layer{will-change:opacity,transform;transform-origin:70% 40%;background:transparent}
 .visual-layer .scene-art{width:100%;height:100%;left:0;transform:scale(1.06);transform-origin:72% 37%;filter:saturate(.76) contrast(1.08)}
 #ocean{z-index:1;opacity:0;transition:opacity .6s ease}
-.gpu-ok #ocean{opacity:1}.gpu-ok #world{visibility:hidden}
+.gpu-ok #ocean{opacity:1}#world{transition:visibility 0s}.gpu-ok #world{visibility:hidden;transition-delay:.65s}
 .grain{z-index:3;opacity:.095}.vignette{z-index:2;background:linear-gradient(90deg,#02090fe0 0%,#02090f9e 28%,#02090f15 64%,#02090f36 100%),linear-gradient(0deg,#02090fc9,transparent 25%,transparent 78%,#02090f7c)}
 #torchGlow{position:fixed;z-index:2;inset:0;pointer-events:none;background:radial-gradient(circle at var(--torch-x,75%) var(--torch-y,35%),#82d5cb24,transparent 32%);opacity:0}
 #chapters{z-index:4;pointer-events:none}
@@ -191,7 +191,7 @@ let gpuActive=false,gpuAttempted=false,dirty=true,lowFrames=0,lastHud=-100,lastZ
 const smooth=(a,b,x)=>{let q=clamp((x-a)/(b-a),0,1);return q*q*(3-2*q)};
 function measure(){stops=panels.map(p=>p.offsetTop);scrollEnd=Math.max(1,document.documentElement.scrollHeight-innerHeight);dirty=true;}
 function readScroll(){let y=window.scrollY||document.documentElement.scrollTop||0,i=0;for(let j=1;j<5;j++)if(y>=stops[j])i=j;const a=stops[i],b=i===4?scrollEnd:stops[i+1];return clamp(i+(y-a)/Math.max(1,b-a),0,5);}
-function go(n){window.scrollTo({top:stops[clamp(n,0,4)]||0,behavior:reduce?'instant':'smooth'});}
+function go(n){n=clamp(n,0,4);let a=stops[n]||0,b=n===4?scrollEnd:stops[n+1],top=n===0?0:a+(b-a)*(n===4?.72:.42);window.scrollTo({top,behavior:reduce?'instant':'smooth'});}
 nav.forEach(b=>b.addEventListener('click',()=>go(+b.dataset.zone)));document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();go(0)});
 copies.forEach((p,i)=>p.querySelector('.dive-next').addEventListener('click',e=>{e.preventDefault();go(i===4?0:i+1)}));
 addEventListener('scroll',()=>{dirty=true},{passive:true});addEventListener('resize',measure,{passive:true});if(window.visualViewport)window.visualViewport.addEventListener('resize',measure,{passive:true});
@@ -203,11 +203,11 @@ $('audio').addEventListener('click',async()=>{try{const on=await audio.toggle();
 function updateUI(value,now){
  const z=Math.min(4,Math.floor(value)),narrow=innerWidth<=750;
  for(let i=0;i<5;i++){
- let fadeIn=i===0?1:smooth(i-.17,i+.21,value),fadeOut=i===4?1:1-smooth(i+.78,i+1.18,value),a=fadeIn*fadeOut,off=(1-fadeIn)*24-(1-fadeOut)*24;
+ let fadeIn=i===0?1:smooth(i-.02,i+.22,value),fadeOut=i===4?1:1-smooth(i+.74,i+1.02,value),a=fadeIn*fadeOut,off=(1-fadeIn)*32-(1-fadeOut)*32;
  copies[i].style.opacity=a.toFixed(3);copies[i].style.transform=narrow?'translate3d(0,'+off.toFixed(1)+'px,0)':'translate3d(0,calc(-50% + '+off.toFixed(1)+'px),0)';
  copies[i].classList.toggle('visible',a>.003);copies[i].classList.toggle('active',i===z);
  if(i===z)copies[i].removeAttribute('inert');else copies[i].setAttribute('inert','');
- if(!gpuActive){let fade=i===0?1:smooth(i-.4,i+.4,value),out=i===4?1:1-smooth(i+.6,i+1.4,value);layers[i].style.opacity=(fade*out).toFixed(3);layers[i].style.transform='translate3d(0,'+((value-i-.5)*-12).toFixed(1)+'px,0) scale('+ (1.10+Math.max(0,value-i)*.04).toFixed(3)+')';}
+ if(!gpuActive){let fade=i===0?1:smooth(i-.4,i+.4,value),out=i===4?1:1-smooth(i+1.4,i+1.43,value);layers[i].style.opacity=(fade*out).toFixed(3);layers[i].style.transform='translate3d(0,'+((value-i-.5)*-12).toFixed(1)+'px,0) scale('+ (1.10+Math.max(0,value-i)*.04).toFixed(3)+')';}
  }
  if(lastZone!==z){lastZone=z;zone=z;$('hint').textContent=['SCROLL TO DIVE','FOLLOW THE SHOAL','TAP TO SEND SONAR','EXPLORE THE SEAFLOOR','END OF THE DIVE'][z];$('hintIcon').textContent=z===2?'◎':z===4?'↑':'↓';$('cursor').classList.toggle('deep',z>=2);nav.forEach((b,i)=>{b.classList.toggle('active',i===z);if(i===z)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')})}
  if(now-lastHud<42)return;lastHud=now;
@@ -230,7 +230,7 @@ function render(t,dt){let alpha=smooth(.62,1.23,c)*(1-smooth(1.77,2.38,c)),whale
 
 function disableGPU(reason){console.warn('ABYSS fallback',reason);gpuActive=false;document.body.classList.remove('gpu-ok');document.body.classList.add('no-gl');}
 function startGPU(){if(gpuAttempted||reduce||params.has('lite'))return;gpuAttempted=true;try{gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});if(!gl)throw Error('No WebGL2');init();gpuActive=true;document.body.classList.add('gpu-ok');last=performance.now();}catch(e){disableGPU(e)}}
-function loop(now){const dt=Math.max(.001,Math.min(.12,(now-last)/1000));last=now;const t=(now-start)/1000;fps=lerp(fps,1/dt,.045);frames++;if(dirty){target=readScroll();dirty=false;}c=reduce?target:lerp(c,target,1-Math.exp(-dt*8.8));if(Math.abs(c-target)<.0008)c=target;updateUI(c,now);if(frames%12===0)audio.update(c,t);
+function loop(now){const elapsed=Math.max(.001,(now-last)/1000),dt=Math.min(.12,elapsed);last=now;const t=(now-start)/1000;fps=lerp(fps,1/elapsed,.045);frames++;if(dirty){target=readScroll();dirty=false;}c=reduce?target:lerp(c,target,1-Math.exp(-dt*8.8));if(Math.abs(c-target)<.0008)c=target;updateUI(c,now);if(frames%12===0)audio.update(c,t);
  if(gpuActive){try{render(t,dt)}catch(e){disableGPU(e)}if(t>3&&!debug&&fps<34){lowFrames+=dt;if(lowFrames>.9){lowFrames=0;if(quality>.5){quality=Math.max(.48,quality*.79);try{resize()}catch(e){disableGPU(e)}}else if(fps<22)disableGPU('Slow GPU')}}else lowFrames=Math.max(0,lowFrames-dt);}
  frame=requestAnimationFrame(loop);}
 function loader(){const st=performance.now();function tick(now){let p=clamp((now-st)/550,0,1);$('loadNumber').textContent=String(Math.floor(p*100)).padStart(3,'0');$('loadBar').style.width=p*100+'%';if(p<1)requestAnimationFrame(tick);else $('loader').classList.add('done');}requestAnimationFrame(tick);}
